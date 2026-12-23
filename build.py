@@ -3,7 +3,7 @@
 Honest Sans — OpenType Color Font Builder
 
 Builds Honest Sans from Geist Regular (SIL OFL 1.1) using pure OpenType tables:
-  - GSUB `calt`: Case-insensitive, word-boundary-guarded corporate BS -> honest translations
+  - GSUB `calt`: Case-aware, boundary-guarded corporate BS -> honest translations
   - GSUB `ss12`: Switches translated glyphs to COLRv0 highlighted variants (zero layout shift)
   - COLRv0 + CPAL v1: Soft translucent highlight pill + accent ink with Light & Dark palettes
 
@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import re
 import shutil
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
@@ -43,110 +43,313 @@ GEIST_OFL_URL = (
 )
 
 # ---------------------------------------------------------------------------
-# Curated Dictionary of Corporate / Email / Slack / LinkedIn BS (80 phrases)
-# Tuple: (trigger, replacement, category)
+# The dictionary: (phrase, honest translation, *other ways to type the phrase)
 #
-# Notes:
-# - Matching is case-insensitive.
-# - Apostrophes `'` in triggers match both straight `'` (U+0027) and curly `’` (U+2019).
-# - Hyphens `-` in triggers match both hyphen `-` (U+002D) and space ` ` (U+0020).
-# - Word-boundary guards prevent partial-word misfires (e.g., "synergyland").
-# - Rules are automatically sorted longest-first so longer phrases always win.
+# The words around a phrase stay on the page, so a translation has to do the same grammatical
+# job as the phrase it replaces, whatever comes before or after it:
+#   "Can we circle back on this next week?"  ->  "Can we give up on this next week?"
+#   "It's a deep dive into the data."        ->  "It's a three-hour detour into the data."
+#
+# - Write translations as they read mid-sentence. The capitalized version is drawn for you.
+# - Nouns that can follow "a" or "an" need a translation that takes the same article.
+# - The sentence brings its own punctuation, so a translation never ends in any.
+# - `^` translates only at the start of a clause and `$` only at the end of one. That keeps
+#   "Sounds good." away from "The guitar sounds good", and "as discussed," away from
+#   "as discussed in section 3".
+# - Apostrophes match both ' and ’. Hyphens match both a hyphen and a space. No-break spaces
+#   and hyphens count as normal ones.
+# - Longer phrases always win, so list "circle back to" as well when "circle back" won't do.
+# - test_font.py wants at least one example sentence for every phrase.
 # ---------------------------------------------------------------------------
-PHRASES: List[Tuple[str, str, str]] = [
-    # Email Passive-Aggression
-    ("hope this email finds you well", "i truly don’t care", "Email"),
-    ("hope this finds you well", "i don’t care", "Email"),
-    ("as per my last email", "can you read?", "Email"),
-    ("per my last email", "can you read?", "Email"),
-    ("as previously mentioned", "i already told you", "Email"),
-    ("not sure if you saw this", "you saw this", "Email"),
-    ("correct me if i'm wrong", "i’m not wrong", "Email"),
-    ("apologies for the delay", "i ignored this", "Email"),
-    ("sorry for the delay", "i ignored this", "Email"),
-    ("with all due respect", "you’re wrong", "Email"),
-    ("thanks in advance", "not optional", "Email"),
-    ("just following up", "stop ignoring me", "Email"),
-    ("just checking in", "reply already", "Email"),
-    ("friendly reminder", "do your job", "Email"),
-    ("gentle reminder", "do your job", "Email"),
-    ("to be transparent", "bad news", "Email"),
-    ("please advise", "fix your mess", "Email"),
-    ("as discussed", "you forgot", "Email"),
-    ("kind regards", "whatever", "Email"),
-    ("warm regards", "whatever", "Email"),
-    ("best regards", "bye", "Email"),
-    ("looping in", "snitching to", "Email"),
-    ("cc'ing", "tattling to", "Email"),
-    # Meetings & Slack
-    ("at the end of the day", "obviously", "Meetings & Slack"),
-    ("keep me in the loop", "let me micromanage", "Meetings & Slack"),
-    ("let's circle back", "never", "Meetings & Slack"),
-    ("take this offline", "stop talking", "Meetings & Slack"),
-    ("take it offline", "stop talking", "Meetings & Slack"),
-    ("double click on", "overanalyze", "Meetings & Slack"),
-    ("pick your brain", "use you for free", "Meetings & Slack"),
-    ("moving forward", "don’t do that again", "Meetings & Slack"),
-    ("going forward", "don’t do that again", "Meetings & Slack"),
-    ("put a pin in", "forget about", "Meetings & Slack"),
-    ("action items", "your homework", "Meetings & Slack"),
-    ("circle back", "never", "Meetings & Slack"),
-    ("let's align", "agree with me", "Meetings & Slack"),
-    ("on my radar", "being ignored", "Meetings & Slack"),
-    ("unpack this", "overthink this", "Meetings & Slack"),
-    ("quick sync", "pointless meeting", "Meetings & Slack"),
-    ("quick chat", "30-min ambush", "Meetings & Slack"),
-    ("touch base", "bother you", "Meetings & Slack"),
-    ("deep dive", "google it", "Meetings & Slack"),
-    ("alignment", "agree with me", "Meetings & Slack"),
-    ("hard stop", "done with you", "Meetings & Slack"),
-    ("bio break", "peeing", "Meetings & Slack"),
-    ("ping me", "interrupt me", "Meetings & Slack"),
-    # LinkedIn Cringe
-    ("thrilled to announce", "please clap", "LinkedIn"),
-    ("actionable insights", "obvious stuff", "LinkedIn"),
-    ("low-hanging fruit", "bare minimum", "LinkedIn"),
-    ("excited to share", "humblebragging", "LinkedIn"),
-    ("move the needle", "do anything", "LinkedIn"),
-    ("mission-critical", "barely working", "LinkedIn"),
-    ("boil the ocean", "waste time", "LinkedIn"),
-    ("thought leader", "posts all day", "LinkedIn"),
-    ("paradigm shift", "new logo", "LinkedIn"),
-    ("best-in-class", "overpriced", "LinkedIn"),
-    ("open to work", "desperate", "LinkedIn"),
-    ("game-changer", "mid update", "LinkedIn"),
-    ("crushing it", "burning out", "LinkedIn"),
-    ("data-driven", "cherry-picked", "LinkedIn"),
-    ("humbled to", "bragging that i", "LinkedIn"),
-    ("honored to", "bragging that i", "LinkedIn"),
-    ("north star", "vague guess", "LinkedIn"),
-    ("disruptive", "probably illegal", "LinkedIn"),
-    ("disrupting", "copying", "LinkedIn"),
-    ("bandwidth", "energy", "LinkedIn"),
-    ("value-add", "filler", "LinkedIn"),
-    ("pivoting", "failing", "LinkedIn"),
-    ("synergy", "layoffs", "LinkedIn"),
-    # Job Listings & HR Speak
-    ("fast-paced environment", "total chaos", "Jobs & HR"),
-    ("work hard, play hard", "burnout culture", "Jobs & HR"),
-    ("work hard play hard", "burnout culture", "Jobs & HR"),
-    ("competitive salary", "underpaid", "Jobs & HR"),
-    ("we are a family", "unpaid overtime", "Jobs & HR"),
-    ("we're a family", "unpaid overtime", "Jobs & HR"),
-    ("wear many hats", "do 3 jobs", "Jobs & HR"),
-    ("unlimited pto", "guilt-trip pto", "Jobs & HR"),
-    ("restructuring", "layoffs", "Jobs & HR"),
-    ("self-starter", "zero training", "Jobs & HR"),
-    ("rightsizing", "layoffs", "Jobs & HR"),
-    ("rockstar", "overworked", "Jobs & HR"),
-    ("ninja", "underpaid", "Jobs & HR"),
-]
+PHRASES: Dict[str, List[Tuple[str, ...]]] = {
+    "Email": [
+        ("per my last email", "since you can’t read", "as per my last email"),
+        (
+            "hope this email finds you well",
+            "couldn’t care less",
+            "hope this finds you well",
+            "hope this message finds you well",
+            "hope you're doing well",
+        ),
+        ("please advise$", "make this your problem"),
+        ("kind regards", "mild contempt"),
+        ("for your visibility", "so you can’t blame me"),
+        ("feel free to", "don’t you dare", "please feel free to"),
+        ("sent from my iPhone", "sent from the toilet"),
+        ("at your earliest convenience", "before I lose my mind"),
+        ("as previously mentioned", "for the last time"),
+        ("as discussed$", "since you forgot"),
+        ("not sure if you saw this", "pretty sure you saw this"),
+        ("correct me if I'm wrong", "correct me, I dare you"),
+        (
+            "sorry for the delay$",
+            "sorry you noticed",
+            "^apologies for the delay$",
+            "sorry for the late reply",
+        ),
+        ("with all due respect", "with zero respect"),
+        ("^thanks in advance for your", "I’m entitled to your", "^thank you in advance for your"),
+        ("^thanks in advance$", "you can’t say no", "^thank you in advance$"),
+        ("just following up", "still waiting"),
+        ("just checking in", "breathing down your neck"),
+        ("circling back", "nagging you again"),
+        ("bumping this", "shoving this in your face", "bumping this to the top of your inbox"),
+        ("friendly reminder", "final warning"),
+        ("gentle reminder", "thinly veiled threat", "gentle nudge"),
+        ("please find attached", "please ignore"),
+        ("looping in", "snitching to"),
+        ("cc'ing", "tattling to"),
+        ("looping me in$", "dragging me into this"),
+        ("I'm reaching out", "I’m bothering you", "I'm reaching out to you"),
+        ("don't hesitate to", "do hesitate to", "do not hesitate to"),
+        ("let me know your thoughts", "tell me I’m right", "let me know what you think$"),
+        ("if you have any questions", "if you dare have questions"),
+        ("I look forward to", "I dread", "I'm looking forward to", "we look forward to"),
+        ("^looking forward to", "dreading"),
+        ("when you get a chance", "right now", "when you have a moment"),
+        ("no worries if not", "I’ll resent you if not"),
+        ("^no rush$", "hurry up"),
+        ("sorry to bother you", "happy to bother you"),
+        ("quick question", "40-minute question"),
+        ("ASAP", "or else"),
+        ("get back to you", "forget about you"),
+        ("^noted$", "ignored", "duly noted$"),
+        ("hope this helps", "hope this shuts you up"),
+        ("to be transparent", "to be honest for once"),
+        ("^to be clear", "to say it slower"),
+        ("no offense", "full offense"),
+        ("for your patience", "for having no choice"),
+        ("for your understanding", "for not complaining", "for your cooperation"),
+        ("for your feedback", "for nothing", "for the feedback", "for your time and consideration"),
+        ("out of an abundance of caution", "to avoid a lawsuit"),
+        ("warm regards", "lukewarm regards"),
+        ("best regards", "good riddance"),
+        ("many thanks", "no thanks"),
+        ("currently out of the office", "currently ignoring you", "currently out of office"),
+        ("be out of the office", "be ignoring you", "be out of office", "be OOO"),
+        ("limited access to email", "full access to email"),
+        ("for urgent matters", "to ruin someone’s day"),
+        ("upon my return", "if I ever return"),
+        ("^FYI$", "not my problem"),
+    ],
+    "Meetings & Slack": [
+        ("circle back", "give up", "circle back to discuss"),
+        ("quick sync", "pointless meeting"),
+        ("hard stop", "fake meeting"),
+        ("^sounds good$", "I wasn’t listening", "^that sounds good$"),
+        ("at the end of the day", "because I said so"),
+        ("take this offline", "argue in private", "take it offline"),
+        ("on the same page", "equally confused"),
+        ("you're on mute", "you’re better on mute"),
+        ("keep me in the loop", "let me micromanage", "keep me in the loop on"),
+        ("keep you in the loop", "keep you in the dark", "keep you posted"),
+        ("circle back to", "give up on"),
+        ("let's double-click on", "let’s overanalyze"),
+        ("pick your brain", "get free consulting"),
+        ("moving forward", "pretending this works"),
+        ("moving forward with", "getting stuck with", "going forward with"),
+        ("going forward", "until this fails too"),
+        ("put a pin in", "quietly bury"),
+        ("action items", "chores"),
+        ("let's align", "agree with me"),
+        ("on my radar", "on my ignore list"),
+        ("quick chat", "30-minute ambush", "quick call"),
+        ("hop on a call", "suffer through a call", "jump on a call"),
+        ("touch base", "waste an hour"),
+        ("deep dive", "three-hour detour"),
+        ("bio break", "pee break"),
+        ("ping me", "interrupt me"),
+        ("think outside the box", "work without a budget"),
+        ("bandwidth", "patience"),
+        ("^great question$", "I have no idea", "that's a great question", "^good question$"),
+        ("^good catch$", "damn, you noticed"),
+        ("^makes sense$", "I’m completely lost", "^that makes sense$"),
+        ("^will do$", "already forgot"),
+        ("happy to help", "forced to help"),
+        ("does that make sense", "are you even listening"),
+        ("can everyone see my screen", "is anyone even there", "can you see my screen"),
+        ("I was on mute", "I was asleep"),
+        ("give you some time back", "admit this was pointless"),
+        ("it is what it is", "I gave up"),
+        ("my door is always open", "my door is always locked"),
+        ("low-hanging fruit", "bare minimum"),
+        ("move the needle", "do anything"),
+        ("boil the ocean", "do real work"),
+        ("WFH", "still in bed"),
+        ("TBD", "anyone’s guess"),
+    ],
+    "LinkedIn": [
+        ("thrilled to announce", "desperate to announce"),
+        ("humbled to", "smug enough to", "honored to"),
+        ("thought leader", "full-time poster"),
+        ("let that sink in", "please clap"),
+        ("game-changer", "minor tweak"),
+        ("open to work", "extremely available"),
+        ("unpopular opinion", "extremely popular opinion"),
+        ("^love this$", "didn’t read this", "^LGTM$"),
+        ("excited to announce", "paid to announce", "pleased to announce", "proud to announce"),
+        ("excited to share", "humblebragging about"),
+        ("happy to share", "obligated to share", "excited to share that"),
+        ("grateful for the opportunity to", "contractually obligated to"),
+        ("paradigm shift", "font change"),
+        ("crushing it", "burning out"),
+        ("exploring new opportunities", "begging for work"),
+        ("personal brand", "vanity project"),
+        ("authentic self", "LinkedIn self"),
+        ("serial entrepreneur", "trust fund baby"),
+        ("here's what I learned", "here’s a made-up story"),
+        ("in today's fast-paced world", "to pad out this post"),
+        ("let's connect", "let me pitch you"),
+        ("join me in congratulating", "clap for"),
+        ("^well-deserved$", "should’ve been me"),
+    ],
+    "Jobs & HR": [
+        ("we're a family", "we’re a cult", "we are a family"),
+        ("fast-paced environment", "dumpster fire"),
+        ("competitive salary", "salary we won’t mention"),
+        ("unlimited PTO", "imaginary PTO"),
+        ("team-building", "mandatory fun"),
+        ("restructuring", "mass firing", "rightsizing"),
+        ("^we're hiring$", "everyone quit"),
+        ("passionate about", "paid to care about"),
+        ("work hard, play hard", "work late, cry later", "work hard play hard"),
+        ("wear many hats", "do three jobs"),
+        ("self-starter", "mind reader"),
+        ("rockstar", "workaholic"),
+        ("hit the ground running", "figure it out alone"),
+        ("team player", "pushover"),
+        ("proven track record", "lucky streak"),
+        ("dynamic team", "revolving door"),
+        ("cross-functional teams", "people who ignore you"),
+        ("exciting opportunity", "underpaid opportunity"),
+        ("growth opportunities", "dead ends", "opportunities for growth"),
+        ("other duties as assigned$", "whatever we feel like"),
+        ("work-life balance", "work-work balance"),
+        ("return to office", "commute for no reason"),
+        ("company culture", "ping-pong table"),
+        ("core values", "wall posters"),
+        ("onboarding", "obedience training"),
+        ("quiet quitting", "just doing the job"),
+        ("after careful consideration", "after a six-second skim"),
+        ("move forward with other candidates", "hire the CEO’s nephew"),
+        ("keep your resume on file", "delete your resume"),
+        ("for your interest in", "for pretending to like"),
+        ("express my interest in", "beg for"),
+        ("join our team", "join our cult"),
+        ("your role has been eliminated", "you’re fired", "your position has been eliminated"),
+        ("the difficult decision to", "the easy decision to", "the tough decision to"),
+    ],
+    "Strategy & Spin": [
+        ("synergy", "layoffs", "synergies"),
+        ("data-driven", "vibes-based"),
+        ("stakeholders", "people to blame"),
+        ("pivoting", "fleeing"),
+        ("value your privacy", "sell your data", "take your privacy seriously"),
+        ("AI-powered", "AI-flavored", "AI-driven"),
+        ("deliverables", "PDFs nobody opens"),
+        ("learnings", "mistakes"),
+        ("best-in-class", "perfectly average"),
+        ("mission-critical", "barely working"),
+        ("cutting-edge", "barely tested"),
+        ("actionable insights", "pretty charts"),
+        ("our North Star", "our CEO’s latest whim"),
+        ("disrupting the industry", "breaking the law"),
+        ("value-add", "hidden fee"),
+        ("deliver value", "send invoices", "add value"),
+        ("shareholder value", "yacht money"),
+        ("leveraging", "abusing"),
+        ("monetize", "milk"),
+        ("do more with less", "work twice as hard"),
+        ("move fast and break things", "skip the testing"),
+        ("win-win", "win for me"),
+        ("take security seriously", "got hacked"),
+        ("pain points", "complaints"),
+    ],
+}
+
+# Acronyms are typed in capitals wherever they land, so their first letter says nothing about
+# the sentence. For these the font looks at the word before instead: "I'm WFH" is lowercase.
+ACRONYMS = {"cc'ing", "FYI", "TBD", "WFH"}
+
+# And ASAP answers in kind.
+CAPITALIZED = {"ASAP": "OR ELSE"}
+
+
+@dataclass(frozen=True)
+class Spelling:
+    """One way to type a phrase, and where in a clause it is allowed to translate."""
+
+    text: str  # as people write it: "correct me if I'm wrong"
+    opens: bool  # `^`: only at the start of a clause
+    closes: bool  # `$`: only at the end of a clause
+
+    @classmethod
+    def parse(cls, raw: str) -> Spelling:
+        return cls(raw.strip("^$"), raw.startswith("^"), raw.endswith("$"))
+
+    @property
+    def key(self) -> str:
+        """The lowercase string the font matches."""
+        return self.text.lower()
+
+    def as_json(self) -> Dict[str, str]:
+        position = {(True, True): "alone", (True, False): "start", (False, True): "end"}
+        at = position.get((self.opens, self.closes))
+        return {"trigger": self.text, **({"position": at} if at else {})}
+
+
+@dataclass(frozen=True)
+class Phrase:
+    spellings: Tuple[Spelling, ...]  # the first one names the phrase
+    replacement: str  # mid-sentence form: "correct me, I dare you"
+    category: str
+
+    @property
+    def id(self) -> str:
+        return slugify(self.spellings[0].text)
+
+    @property
+    def capitalized(self) -> str:
+        """Sentence-start form. Only the first letter changes, so "I" and "PTO" survive."""
+        name = self.spellings[0].text
+        return CAPITALIZED.get(name, self.replacement[0].upper() + self.replacement[1:])
+
+    def as_json(self) -> Dict[str, object]:
+        first, *others = (sp.as_json() for sp in self.spellings)
+        entry = {"id": self.id, **first, "replacement": self.replacement, "category": self.category}
+        if self.spellings[0].text in CAPITALIZED:
+            entry["capitalized"] = self.capitalized
+        return {**entry, "variants": others} if others else entry
 
 
 def slugify(text: str) -> str:
     s = text.lower().replace("'", "").replace(",", "_c")
-    s = re.sub(r"[^a-z0-9]+", "_", s).strip("_")
-    return s
+    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+
+
+def load_phrases() -> List[Phrase]:
+    """Parse PHRASES in display order and reject entries that could not read smoothly."""
+    phrases = [
+        Phrase(tuple(Spelling.parse(raw) for raw in (trigger, *variants)), replacement, category)
+        for category, entries in PHRASES.items()
+        for trigger, replacement, *variants in entries
+    ]
+    keys = [sp.key for p in phrases for sp in p.spellings]
+
+    problems = [f"duplicate trigger: {k!r}" for k in sorted({k for k in keys if keys.count(k) > 1})]
+    for k in keys:
+        if not re.fullmatch(r"[a-z0-9']+(?:(?:, | |-)[a-z0-9']+)*", k):
+            problems.append(f"{k!r}: put one space, one hyphen or a comma and a space between words")
+    for p in phrases:
+        if re.search(r"\bi\b", p.replacement) or "'" in p.replacement:
+            problems.append(f"{p.replacement!r}: write I and ’, not i and '")
+        if not p.replacement[-1].isalnum():
+            problems.append(f"{p.replacement!r}: the sentence brings its own punctuation")
+    names = {p.spellings[0].text for p in phrases}
+    problems += [f"{n!r} is not in PHRASES" for n in sorted({*ACRONYMS, *CAPITALIZED} - names)]
+    if problems:
+        raise ValueError("Fix PHRASES first:\n  " + "\n  ".join(problems))
+    return phrases
 
 
 def ensure_base_font() -> Tuple[Path, Path]:
@@ -189,9 +392,9 @@ def update_name_table(font: TTFont) -> int:
         0: "Copyright 2024 The Geist Project Authors; Honest Sans OpenType modifications 2026 edeyow (SIL OFL 1.1)",
         1: "Honest Sans",
         2: "Regular",
-        3: "1.000;HNST;HonestSans-Regular",
+        3: "2.000;HNST;HonestSans-Regular",
         4: "Honest Sans Regular",
-        5: "Version 1.000",
+        5: "Version 2.000",
         6: "HonestSans-Regular",
         8: "edeyow (derived from Geist by Vercel)",
         9: "edeyow (OpenType engineering); Geist by Basement.studio & Vercel",
@@ -310,11 +513,14 @@ def build_honest_sans() -> None:
     print("Instantiating static Regular (wght=400)...")
     font = instantiateVariableFont(var_font, {"wght": 400})
 
+    font.recalcTimestamp = False  # same input, same bytes: rebuilds stay out of the git diff
+
     # Clean up variable-only STAT table for a pure static TTF
     if "STAT" in font:
         del font["STAT"]
 
     # Update name table & reserve UI name ID for ss12
+    font["head"].fontRevision = 2.0
     ss12_name_id = update_name_table(font)
 
     # Serialize base static font to memory so uharfbuzz can shape replacement strings
@@ -330,50 +536,33 @@ def build_honest_sans() -> None:
     hmtx = font["hmtx"]
     glyph_set = font.getGlyphSet()
 
-    # Deduplicate and sort phrases longest-first (tie-break alphabetically for determinism)
-    seen_triggers = set()
-    entries = []
-    for trigger, replacement, category in PHRASES:
-        key = trigger.lower()
-        if key in seen_triggers:
-            raise ValueError(f"Duplicate trigger phrase: {trigger!r}")
-        seen_triggers.add(key)
-        entries.append(
-            {
-                "id": slugify(trigger),
-                "trigger": trigger,
-                "replacement": replacement,
-                "category": category,
-            }
-        )
+    phrases = load_phrases()
+    # Longest trigger first, so "as per my last email" always beats "per my last email"
+    spellings = sorted(
+        ((sp, p) for p in phrases for sp in p.spellings),
+        key=lambda pair: (-len(pair[0].key), pair[0].key),
+    )
 
-    # Ensure unique IDs
-    ids = [e["id"] for e in entries]
-    if len(ids) != len(set(ids)):
-        raise ValueError("Duplicate slug IDs detected in PHRASES")
-
-    # Sort longest trigger first so e.g. "let's circle back" wins over "circle back"
-    entries.sort(key=lambda e: (-len(e["trigger"]), e["trigger"]))
-
-    print(f"Building composite & COLR glyphs for {len(entries)} phrases...")
-
-    new_glyphs: List[str] = []
+    print(f"Drawing {len(phrases)} translations, mid-sentence and capitalized...")
 
     # 1. Create zero-width empty glyphs `zblank` and `zblank_sp`
     # `zblank_sp` is used for spaces inside phrase tails, then immediately merged
-    # with the preceding `zblank` via a 2-glyph LigatureSubst (`zblank + zblank_sp -> zblank`)
+    # with the glyph before it via a 2-glyph LigatureSubst (`zblank + zblank_sp -> zblank`)
     # so WebKit/Safari doesn't inflate hidden spaces while Chrome keeps 100% advance on char 0.
     zblank_name = "zblank"
     zblank_sp_name = "zblank_sp"
-    glyf[zblank_name] = TTGlyphPen(glyph_set).glyph()
-    hmtx[zblank_name] = (0, 0)
-    glyf[zblank_sp_name] = TTGlyphPen(glyph_set).glyph()
-    hmtx[zblank_sp_name] = (0, 0)
-    new_glyphs.extend([zblank_name, zblank_sp_name])
+    for name in (zblank_name, zblank_sp_name):
+        glyf[name] = TTGlyphPen(glyph_set).glyph()
+        hmtx[name] = (0, 0)
 
-    # 2. Build composite text glyph, pill background glyph, and highlighted COLR glyph
+    # 2. Draw each translation twice: `honest.<id>` for mid-sentence, `honest.<id>.cap` for the
+    # start of one. Both get a pill and a highlighted COLR twin with an identical advance width.
+    text_glyphs: List[str] = []
+    pills: Dict[int, str] = {}  # width -> glyph
     colr_layers: Dict[str, List[Tuple[str, int]]] = {}
     ss12_mapping: Dict[str, str] = {}
+    drawn: Dict[str, str] = {}  # text -> the glyph that already draws it
+    tails: Dict[Tuple[Tuple[str, int, int], ...], str] = {}  # letters after the first -> glyph
 
     # Pill vertical geometry safely within Geist metrics:
     # capHeight=710, g yMin=-162, hhea=[1005,-295], usWin=[1088,262]
@@ -381,58 +570,64 @@ def build_honest_sans() -> None:
     PILL_Y1 = 815
     PILL_PAD_X = 20
     PILL_RADIUS = 95
+    PILL_STEP = 20  # translations within 0.02em of each other share a pill
 
-    for entry in entries:
-        pid = entry["id"]
-        repl = entry["replacement"]
-        main_gname = f"honest.{pid}"
-        bg_gname = f"honest.{pid}.bg"
-        hl_gname = f"honest.{pid}.hl"
+    def pill_for(advance: int) -> str:
+        width = -(-advance // PILL_STEP) * PILL_STEP
+        if width not in pills:
+            name = pills[width] = f"pill.{width}.bg"
+            glyf[name] = make_rounded_rect_glyph(
+                glyph_set, -PILL_PAD_X, PILL_Y0, width + PILL_PAD_X, PILL_Y1, PILL_RADIUS
+            )
+            hmtx[name] = (width, -PILL_PAD_X)
+        return pills[width]
 
-        placements, total_adv = shape_replacement_text(hb_font, base_glyph_order, repl)
-
-        # Build composite glyph for the honest text
+    def composite(parts: Sequence[Tuple[str, int, int]]):
         pen = TTGlyphPen(glyph_set)
-        first_x_min = None
-        for gname, x_pos, y_pos in placements:
-            # Skip empty glyphs (like `space`) — only add components for glyphs with outlines
-            g = glyf[gname]
-            if g.numberOfContours == 0:
-                continue
-            pen.addComponent(gname, (1, 0, 0, 1, int(round(x_pos)), int(round(y_pos))))
-            gx_min = getattr(g, "xMin", 0) + int(round(x_pos))
-            if first_x_min is None or gx_min < first_x_min:
-                first_x_min = gx_min
+        for part, x, y in parts:
+            pen.addComponent(part, (1, 0, 0, 1, x, y))
+        return pen.glyph()
 
-        lsb = first_x_min if first_x_min is not None else 0
-        glyf[main_gname] = pen.glyph()
-        hmtx[main_gname] = (int(round(total_adv)), int(round(lsb)))
+    def draw_translation(name: str, text: str) -> None:
+        source = drawn.setdefault(text, name)
+        if source == name:
+            placements, advance = shape_replacement_text(hb_font, base_glyph_order, text)
+            # Spaces have no outline: their advance is already in the next glyph's position
+            inked = [part for part in placements if glyf[part[0]].numberOfContours != 0]
 
-        # Build rounded highlight pill background glyph
-        glyf[bg_gname] = make_rounded_rect_glyph(
-            glyph_set,
-            -PILL_PAD_X,
-            PILL_Y0,
-            int(round(total_adv)) + PILL_PAD_X,
-            PILL_Y1,
-            PILL_RADIUS,
-        )
-        hmtx[bg_gname] = (int(round(total_adv)), -PILL_PAD_X)
+            def left_edge(parts: Sequence[Tuple[str, int, int]]) -> int:
+                return min(getattr(glyf[g], "xMin", 0) + x for g, x, _ in parts)
 
-        # Build fallback glyph for highlighted variant (identical advance width -> zero layout shift)
-        hl_pen = TTGlyphPen(glyph_set)
-        hl_pen.addComponent(main_gname, (1, 0, 0, 1, 0, 0))
-        glyf[hl_gname] = hl_pen.glyph()
-        hmtx[hl_gname] = (int(round(total_adv)), int(round(lsb)))
+            # "still waiting" and "Still waiting" differ by one letter, so the rest is one glyph
+            x0 = inked[1][1]
+            tail = tuple((g, x - x0, y) for g, x, y in inked[1:])
+            if tail not in tails:
+                tails[tail] = f"tail.{len(tails) + 1}"
+                glyf[tails[tail]] = composite(tail)
+                hmtx[tails[tail]] = (advance - x0, left_edge(tail))
+            glyf[name] = composite([inked[0], (tails[tail], x0, 0)])
+            hmtx[name] = (advance, left_edge(inked))
+        else:
+            # Already drawn: "I dread" reads the same in both cases
+            glyf[name] = composite([(source, 0, 0)])
+            hmtx[name] = hmtx[source]
 
-        # Register COLRv0 layers: background pill (color 0) + accent text (color 1)
-        colr_layers[hl_gname] = [
-            (bg_gname, 0),
-            (main_gname, 1),
-        ]
-        ss12_mapping[main_gname] = hl_gname
+        # Fallback outline for apps without COLR, plus the COLRv0 layers:
+        # background pill (color 0), then accent text (color 1)
+        highlighted = f"{name}.hl"
+        glyf[highlighted] = composite([(source, 0, 0)])
+        hmtx[highlighted] = hmtx[source]
+        colr_layers[highlighted] = [(pill_for(hmtx[source][0]), 0), (source, 1)]
+        ss12_mapping[name] = highlighted
+        text_glyphs.append(name)
 
-        new_glyphs.extend([main_gname, bg_gname, hl_gname])
+    for p in phrases:
+        draw_translation(f"honest.{p.id}", p.replacement)
+        draw_translation(f"honest.{p.id}.cap", p.capitalized)
+
+    # Text glyphs and their highlighted twins sit in the same order, so `ss12` is a single delta
+    new_glyphs = [zblank_name, zblank_sp_name, *text_glyphs, *ss12_mapping.values()]
+    new_glyphs += [*tails.values(), *pills.values()]
 
     # Update GlyphOrder and build glyph->ID map for sorted OpenType Coverage tables
     final_glyph_order = base_glyph_order + new_glyphs
@@ -479,6 +674,14 @@ def build_honest_sans() -> None:
     gsub = font["GSUB"].table
     lookups = gsub.LookupList.Lookup
 
+    # Editors swap in no-break spaces and no-break hyphens on their own, so both count too.
+    # Geist has no glyph for U+2011 (no-break hyphen) or U+202F (narrow no-break space). Drawn
+    # like the normal ones, they also let a web page hold a phrase together invisibly.
+    for table in font["cmap"].tables:
+        table.cmap.setdefault(0x2011, cmap[0x002D])
+        table.cmap.setdefault(0x202F, cmap[0x0020])
+    space_glyphs = [cmap[0x0020], cmap[0x00A0]]
+
     # Build character -> glyph-class helper
     # Letters match case-insensitively; apostrophe matches ' and ’; hyphen matches - and space.
     def char_to_glyphs(ch: str) -> List[str]:
@@ -489,7 +692,9 @@ def build_honest_sans() -> None:
         if ch == "'":
             return [cmap[0x0027], cmap[0x2019]]
         if ch == "-":
-            return [cmap[0x002D], cmap[0x0020]]
+            return [cmap[0x002D], *space_glyphs]
+        if ch == " ":
+            return space_glyphs
         return [cmap[ord(ch)]]
 
     # Build word-boundary letter class (A-Z, a-z, plus common accented Latin & digits/underscore?
@@ -509,98 +714,127 @@ def build_honest_sans() -> None:
             letter_glyphs.append(extra)
     letter_cov = make_coverage(letter_glyphs, glyph_id_map)
 
+    # For the clause guards, a neighbouring word can also be a number or an earlier translation
+    digit_glyphs = [cmap[cp] for cp in range(0x0030, 0x003A)]
+    word_cov = make_coverage(
+        letter_glyphs + digit_glyphs + [zblank_name] + text_glyphs, glyph_id_map
+    )
+    space_cov = make_coverage(space_glyphs, glyph_id_map)
+
     # Collect all possible glyphs that can appear at positions 1..N-1 of any trigger
     all_tail_glyphs: set[str] = set()
-    for entry in entries:
-        for ch in entry["trigger"][1:]:
+    for sp, _ in spellings:
+        for ch in sp.key[1:]:
             all_tail_glyphs.update(char_to_glyphs(ch))
 
     # Shared SingleSubst lookup that turns tail characters into `zblank`
     # (and `space` into `zblank_sp` so a final LigatureSubst can swallow it cleanly in WebKit)
-    space_gname = cmap[0x0020]
     zblank_lookup_idx = len(lookups)
     lookups.append(
         build_single_subst_lookup(
             {
-                g: (zblank_sp_name if g == space_gname else zblank_name)
+                g: (zblank_sp_name if g in space_glyphs else zblank_name)
                 for g in sorted(all_tail_glyphs)
             }
         )
     )
 
-    # Create one self-contained ChainContextSubst lookup per phrase (longest-first).
-    # Each phrase lookup has 3 Format-3 subtables:
-    #   [0] Backtrack=[LETTER], Input=phrase -> Subst=[]  (guard: preceded by a letter)
-    #   [1] Input=phrase, LookAhead=[LETTER] -> Subst=[]  (guard: followed by a letter)
-    #   [2] Input=phrase -> Subst=[(0, sub_honest), (1..N-1, sub_zblank)]
-    # Using one lookup per phrase eliminates any cross-phrase guard interference
+    # Sentence case costs no extra lookup: a lowercase first letter becomes `honest.<id>`,
+    # an uppercase one becomes `honest.<id>.cap`. Variants of a phrase share this SingleSubst.
+    sub_first_idx: Dict[str, int] = {}
+    for p in phrases:
+        cases = (f"honest.{p.id}", f"honest.{p.id}.cap")
+        sub_first_idx[p.id] = len(lookups)
+        lookups.append(
+            build_single_subst_lookup(
+                {g: c for sp in p.spellings for g, c in zip(char_to_glyphs(sp.key[0]), cases)}
+            )
+        )
+
+    # Create one self-contained ChainContextSubst lookup per trigger (longest-first). HarfBuzz
+    # stops at the first subtable that matches, so the guards come first and substitute nothing:
+    #   Backtrack=[LETTER], Input=phrase start        "asynergy"
+    #   Input=phrase, LookAhead=[LETTER]              "synergyland"
+    #   Backtrack=[WORD, SPACE], Input=phrase         "The guitar sounds good."    (`^` phrases)
+    #   Input=phrase, LookAhead=[SPACE, WORD]         "as discussed in section 3"  (`$` phrases)
+    #   Input=phrase -> [(0, sub_honest), (1..N-1, sub_zblank)]
+    # Using one lookup per trigger eliminates any cross-phrase guard interference
     # and keeps every lookup small (well below 16-bit offset limits).
     calt_lookup_indices: List[int] = []
-    for entry in entries:
-        pid = entry["id"]
-        trigger = entry["trigger"]
-        main_gname = f"honest.{pid}"
-
-        input_covs = [make_coverage(char_to_glyphs(ch), glyph_id_map) for ch in trigger]
-
-        # SingleSubst for position 0 -> honest.<pid>
-        first_glyphs = char_to_glyphs(trigger[0])
-        sub_first_idx = len(lookups)
-        lookups.append(
-            build_single_subst_lookup({g: main_gname for g in first_glyphs})
-        )
-
-        # Build the 3 subtables (guard before, guard after, match)
-        st_guard_before = build_chain_context_subtable(
-            backtrack_covs=[letter_cov],
-            input_covs=input_covs,
-            lookahead_covs=[],
-            subst_records=[],
-        )
-        st_guard_after = build_chain_context_subtable(
-            backtrack_covs=[],
-            input_covs=input_covs,
-            lookahead_covs=[letter_cov],
-            subst_records=[],
-        )
-        subst_recs = [(0, sub_first_idx)] + [
-            (i, zblank_lookup_idx) for i in range(1, len(trigger))
+    for sp, p in spellings:
+        input_covs = [make_coverage(char_to_glyphs(ch), glyph_id_map) for ch in sp.key]
+        subtables = [
+            build_chain_context_subtable([letter_cov], input_covs[:3], [], []),
+            build_chain_context_subtable([], input_covs, [letter_cov], []),
         ]
-        st_match = build_chain_context_subtable(
-            backtrack_covs=[],
-            input_covs=input_covs,
-            lookahead_covs=[],
-            subst_records=subst_recs,
-        )
+        if sp.opens:  # backtrack coverages run right to left
+            subtables.append(
+                build_chain_context_subtable([space_cov, word_cov], input_covs, [], [])
+            )
+        if sp.closes:
+            subtables.append(
+                build_chain_context_subtable([], input_covs, [space_cov, word_cov], [])
+            )
+        subst_recs = [(0, sub_first_idx[p.id])] + [
+            (i, zblank_lookup_idx) for i in range(1, len(sp.key))
+        ]
+        subtables.append(build_chain_context_subtable([], input_covs, [], subst_recs))
 
         chain_lk = ot.Lookup()
         chain_lk.LookupType = 6
         chain_lk.LookupFlag = 0
-        chain_lk.SubTable = [st_guard_before, st_guard_after, st_match]
-        chain_lk.SubTableCount = 3
+        chain_lk.SubTable = subtables
+        chain_lk.SubTableCount = len(subtables)
 
-        chain_idx = len(lookups)
+        calt_lookup_indices.append(len(lookups))
         lookups.append(chain_lk)
-        calt_lookup_indices.append(chain_idx)
 
-    # Final calt cleanup lookup: merge `zblank + zblank_sp -> zblank` (LigatureSubst)
-    # Every phrase's first word is >= 2 chars, so every internal space is preceded by `zblank`.
-    # Swallowing `zblank_sp` into a ligature prevents WebKit/Safari from adding full space
-    # widths to hidden spaces, without disturbing Chrome's char-0 advance distribution.
+    # "I'm WFH" is mid-sentence although the acronym starts with a capital: after a word or a
+    # comma, swap the capitalized drawing for the lowercase one.
+    acronyms = [f"honest.{p.id}" for p in phrases if p.spellings[0].text in ACRONYMS]
+    mid_sentence_cov = make_coverage(
+        [*word_cov.glyphs, *(cmap[ord(ch)] for ch in ",;&/-–—")], glyph_id_map
+    )
+    lowercase_idx = len(lookups)
+    lookups.append(build_single_subst_lookup({f"{name}.cap": name for name in acronyms}))
+    acronym_lk = ot.Lookup()
+    acronym_lk.LookupType = 6
+    acronym_lk.LookupFlag = 0
+    acronym_lk.SubTable = [
+        build_chain_context_subtable(
+            [space_cov, mid_sentence_cov],
+            [make_coverage([f"{name}.cap" for name in acronyms], glyph_id_map)],
+            [],
+            [(0, lowercase_idx)],
+        )
+    ]
+    acronym_lk.SubTableCount = 1
+    calt_lookup_indices.append(len(lookups))
+    lookups.append(acronym_lk)
+
+    # Final calt cleanup lookup (LigatureSubst): every hidden space joins the glyph before it.
+    # That is `zblank`, except after a one-letter first word ("I look forward to"), where the
+    # space follows the translation itself. Swallowing `zblank_sp` prevents WebKit/Safari from
+    # adding full space widths, without disturbing Chrome's char-0 advance distribution.
+    before_space = {zblank_name}
+    for sp, p in spellings:
+        if cmap[0x0020] in char_to_glyphs(sp.key[1]):
+            before_space.update((f"honest.{p.id}", f"honest.{p.id}.cap"))
     lig_st = ot.LigatureSubst()
-    lig_entry = ot.Ligature()
-    lig_entry.Component = [zblank_sp_name]
-    lig_entry.CompCount = 2
-    lig_entry.LigGlyph = zblank_name
-    lig_st.ligatures = {zblank_name: [lig_entry]}
+    lig_st.ligatures = {}
+    for name in sorted(before_space):
+        lig_entry = ot.Ligature()
+        lig_entry.Component = [zblank_sp_name]
+        lig_entry.CompCount = 2
+        lig_entry.LigGlyph = name
+        lig_st.ligatures[name] = [lig_entry]
     lig_lk = ot.Lookup()
     lig_lk.LookupType = 4
     lig_lk.LookupFlag = 0
     lig_lk.SubTable = [lig_st]
     lig_lk.SubTableCount = 1
-    lig_cleanup_idx = len(lookups)
+    calt_lookup_indices.append(len(lookups))
     lookups.append(lig_lk)
-    calt_lookup_indices.append(lig_cleanup_idx)
 
     # IMPORTANT: Move `liga` lookups AFTER `calt` in LookupList execution order so
     # Geist's `fi`/`fl`/`ff`/`tt` ligatures don't swallow letters inside triggers like
@@ -704,27 +938,46 @@ def build_honest_sans() -> None:
     shutil.copy2(ofl_path, ROOT / "OFL.txt")
     shutil.copy2(ofl_path, DOCS_DIR / "OFL.txt")
 
-    # Export canonical phrase dictionary (preserving display order by category)
-    display_entries = [
-        {
-            "id": slugify(trigger),
-            "trigger": trigger,
-            "replacement": replacement,
-            "category": category,
-        }
-        for trigger, replacement, category in PHRASES
-    ]
+    # Export the dictionary in display order, and keep the demo page's copy identical
+    entries = [p.as_json() for p in phrases]
     for target_json in (ROOT / "phrases.json", DOCS_DIR / "phrases.json"):
         target_json.write_text(
-            json.dumps(display_entries, indent=2, ensure_ascii=False) + "\n",
+            json.dumps(entries, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
+            newline="\n",
         )
+    widest_em = max(hmtx[g][0] for g in text_glyphs) / font["head"].unitsPerEm
+    sync_demo_page(entries, widest_em)
 
     ttf_kb = ttf_out.stat().st_size / 1024
     woff2_kb = woff2_out.stat().st_size / 1024
     print(
-        f"Done! Built Honest Sans with {len(entries)} phrases "
-        f"({ttf_kb:.1f} KB TTF, {woff2_kb:.1f} KB WOFF2)."
+        f"Done! Built Honest Sans with {len(phrases)} phrases in {len(spellings)} spellings "
+        f"({ttf_kb:.1f} KB TTF, {woff2_kb:.1f} KB WOFF2, widest translation {widest_em:.2f}em)."
+    )
+
+
+DEMO_START, DEMO_END = "  // <generated by build.py>\n", "  // </generated>\n"
+
+
+def demo_page_block(entries: List[Dict[str, object]], widest_em: float) -> str:
+    """The dictionary as docs/app.js embeds it, which also makes the page work from file://."""
+    rows = []
+    for entry in entries:
+        row = json.dumps({k: v for k, v in entry.items() if k != "id"}, ensure_ascii=False)
+        rows.append("    " + re.sub(r'"(\w+)": ', r"\1: ", row))  # {"a": 1} -> {a: 1}
+    return (
+        f"{DEMO_START}  const WIDEST_EM = {widest_em:.2f};\n"
+        "  const PHRASES = [\n" + ",\n".join(rows) + f"\n  ];\n{DEMO_END}"
+    )
+
+
+def sync_demo_page(entries: List[Dict[str, object]], widest_em: float) -> None:
+    app_js = DOCS_DIR / "app.js"
+    source = app_js.read_text(encoding="utf-8")
+    before, after = source.split(DEMO_START)[0], source.split(DEMO_END)[1]
+    app_js.write_text(
+        before + demo_page_block(entries, widest_em) + after, encoding="utf-8", newline="\n"
     )
 
 
