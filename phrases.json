@@ -1,0 +1,494 @@
+[
+  {
+    "id": "hope_this_email_finds_you_well",
+    "trigger": "hope this email finds you well",
+    "replacement": "i truly don’t care",
+    "category": "Email"
+  },
+  {
+    "id": "hope_this_finds_you_well",
+    "trigger": "hope this finds you well",
+    "replacement": "i don’t care",
+    "category": "Email"
+  },
+  {
+    "id": "as_per_my_last_email",
+    "trigger": "as per my last email",
+    "replacement": "can you read?",
+    "category": "Email"
+  },
+  {
+    "id": "per_my_last_email",
+    "trigger": "per my last email",
+    "replacement": "can you read?",
+    "category": "Email"
+  },
+  {
+    "id": "as_previously_mentioned",
+    "trigger": "as previously mentioned",
+    "replacement": "i already told you",
+    "category": "Email"
+  },
+  {
+    "id": "not_sure_if_you_saw_this",
+    "trigger": "not sure if you saw this",
+    "replacement": "you saw this",
+    "category": "Email"
+  },
+  {
+    "id": "correct_me_if_im_wrong",
+    "trigger": "correct me if i'm wrong",
+    "replacement": "i’m not wrong",
+    "category": "Email"
+  },
+  {
+    "id": "apologies_for_the_delay",
+    "trigger": "apologies for the delay",
+    "replacement": "i ignored this",
+    "category": "Email"
+  },
+  {
+    "id": "sorry_for_the_delay",
+    "trigger": "sorry for the delay",
+    "replacement": "i ignored this",
+    "category": "Email"
+  },
+  {
+    "id": "with_all_due_respect",
+    "trigger": "with all due respect",
+    "replacement": "you’re wrong",
+    "category": "Email"
+  },
+  {
+    "id": "thanks_in_advance",
+    "trigger": "thanks in advance",
+    "replacement": "not optional",
+    "category": "Email"
+  },
+  {
+    "id": "just_following_up",
+    "trigger": "just following up",
+    "replacement": "stop ignoring me",
+    "category": "Email"
+  },
+  {
+    "id": "just_checking_in",
+    "trigger": "just checking in",
+    "replacement": "reply already",
+    "category": "Email"
+  },
+  {
+    "id": "friendly_reminder",
+    "trigger": "friendly reminder",
+    "replacement": "do your job",
+    "category": "Email"
+  },
+  {
+    "id": "gentle_reminder",
+    "trigger": "gentle reminder",
+    "replacement": "do your job",
+    "category": "Email"
+  },
+  {
+    "id": "to_be_transparent",
+    "trigger": "to be transparent",
+    "replacement": "bad news",
+    "category": "Email"
+  },
+  {
+    "id": "please_advise",
+    "trigger": "please advise",
+    "replacement": "fix your mess",
+    "category": "Email"
+  },
+  {
+    "id": "as_discussed",
+    "trigger": "as discussed",
+    "replacement": "you forgot",
+    "category": "Email"
+  },
+  {
+    "id": "kind_regards",
+    "trigger": "kind regards",
+    "replacement": "whatever",
+    "category": "Email"
+  },
+  {
+    "id": "warm_regards",
+    "trigger": "warm regards",
+    "replacement": "whatever",
+    "category": "Email"
+  },
+  {
+    "id": "best_regards",
+    "trigger": "best regards",
+    "replacement": "bye",
+    "category": "Email"
+  },
+  {
+    "id": "looping_in",
+    "trigger": "looping in",
+    "replacement": "snitching to",
+    "category": "Email"
+  },
+  {
+    "id": "ccing",
+    "trigger": "cc'ing",
+    "replacement": "tattling to",
+    "category": "Email"
+  },
+  {
+    "id": "at_the_end_of_the_day",
+    "trigger": "at the end of the day",
+    "replacement": "obviously",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "keep_me_in_the_loop",
+    "trigger": "keep me in the loop",
+    "replacement": "let me micromanage",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "lets_circle_back",
+    "trigger": "let's circle back",
+    "replacement": "never",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "take_this_offline",
+    "trigger": "take this offline",
+    "replacement": "stop talking",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "take_it_offline",
+    "trigger": "take it offline",
+    "replacement": "stop talking",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "double_click_on",
+    "trigger": "double click on",
+    "replacement": "overanalyze",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "pick_your_brain",
+    "trigger": "pick your brain",
+    "replacement": "use you for free",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "moving_forward",
+    "trigger": "moving forward",
+    "replacement": "don’t do that again",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "going_forward",
+    "trigger": "going forward",
+    "replacement": "don’t do that again",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "put_a_pin_in",
+    "trigger": "put a pin in",
+    "replacement": "forget about",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "action_items",
+    "trigger": "action items",
+    "replacement": "your homework",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "circle_back",
+    "trigger": "circle back",
+    "replacement": "never",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "lets_align",
+    "trigger": "let's align",
+    "replacement": "agree with me",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "on_my_radar",
+    "trigger": "on my radar",
+    "replacement": "being ignored",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "unpack_this",
+    "trigger": "unpack this",
+    "replacement": "overthink this",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "quick_sync",
+    "trigger": "quick sync",
+    "replacement": "pointless meeting",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "quick_chat",
+    "trigger": "quick chat",
+    "replacement": "30-min ambush",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "touch_base",
+    "trigger": "touch base",
+    "replacement": "bother you",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "deep_dive",
+    "trigger": "deep dive",
+    "replacement": "google it",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "alignment",
+    "trigger": "alignment",
+    "replacement": "agree with me",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "hard_stop",
+    "trigger": "hard stop",
+    "replacement": "done with you",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "bio_break",
+    "trigger": "bio break",
+    "replacement": "peeing",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "ping_me",
+    "trigger": "ping me",
+    "replacement": "interrupt me",
+    "category": "Meetings & Slack"
+  },
+  {
+    "id": "thrilled_to_announce",
+    "trigger": "thrilled to announce",
+    "replacement": "please clap",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "actionable_insights",
+    "trigger": "actionable insights",
+    "replacement": "obvious stuff",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "low_hanging_fruit",
+    "trigger": "low-hanging fruit",
+    "replacement": "bare minimum",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "excited_to_share",
+    "trigger": "excited to share",
+    "replacement": "humblebragging",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "move_the_needle",
+    "trigger": "move the needle",
+    "replacement": "do anything",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "mission_critical",
+    "trigger": "mission-critical",
+    "replacement": "barely working",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "boil_the_ocean",
+    "trigger": "boil the ocean",
+    "replacement": "waste time",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "thought_leader",
+    "trigger": "thought leader",
+    "replacement": "posts all day",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "paradigm_shift",
+    "trigger": "paradigm shift",
+    "replacement": "new logo",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "best_in_class",
+    "trigger": "best-in-class",
+    "replacement": "overpriced",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "open_to_work",
+    "trigger": "open to work",
+    "replacement": "desperate",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "game_changer",
+    "trigger": "game-changer",
+    "replacement": "mid update",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "crushing_it",
+    "trigger": "crushing it",
+    "replacement": "burning out",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "data_driven",
+    "trigger": "data-driven",
+    "replacement": "cherry-picked",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "humbled_to",
+    "trigger": "humbled to",
+    "replacement": "bragging that i",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "honored_to",
+    "trigger": "honored to",
+    "replacement": "bragging that i",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "north_star",
+    "trigger": "north star",
+    "replacement": "vague guess",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "disruptive",
+    "trigger": "disruptive",
+    "replacement": "probably illegal",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "disrupting",
+    "trigger": "disrupting",
+    "replacement": "copying",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "bandwidth",
+    "trigger": "bandwidth",
+    "replacement": "energy",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "value_add",
+    "trigger": "value-add",
+    "replacement": "filler",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "pivoting",
+    "trigger": "pivoting",
+    "replacement": "failing",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "synergy",
+    "trigger": "synergy",
+    "replacement": "layoffs",
+    "category": "LinkedIn"
+  },
+  {
+    "id": "fast_paced_environment",
+    "trigger": "fast-paced environment",
+    "replacement": "total chaos",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "work_hard_c_play_hard",
+    "trigger": "work hard, play hard",
+    "replacement": "burnout culture",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "work_hard_play_hard",
+    "trigger": "work hard play hard",
+    "replacement": "burnout culture",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "competitive_salary",
+    "trigger": "competitive salary",
+    "replacement": "underpaid",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "we_are_a_family",
+    "trigger": "we are a family",
+    "replacement": "unpaid overtime",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "were_a_family",
+    "trigger": "we're a family",
+    "replacement": "unpaid overtime",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "wear_many_hats",
+    "trigger": "wear many hats",
+    "replacement": "do 3 jobs",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "unlimited_pto",
+    "trigger": "unlimited pto",
+    "replacement": "guilt-trip pto",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "restructuring",
+    "trigger": "restructuring",
+    "replacement": "layoffs",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "self_starter",
+    "trigger": "self-starter",
+    "replacement": "zero training",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "rightsizing",
+    "trigger": "rightsizing",
+    "replacement": "layoffs",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "rockstar",
+    "trigger": "rockstar",
+    "replacement": "overworked",
+    "category": "Jobs & HR"
+  },
+  {
+    "id": "ninja",
+    "trigger": "ninja",
+    "replacement": "underpaid",
+    "category": "Jobs & HR"
+  }
+]
