@@ -911,6 +911,7 @@ pre:focus-visible { outline-offset: -4px; }
   transition: transform .2s ease-out, opacity .2s, visibility 0s .2s;
 }
 .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition-delay: 0s; }
+.toast .link { min-height: 24px; }
 
 /* ---------- Smaller windows ---------- */
 @media (max-width: 1240px) {
